@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Study Manager - Fungsional</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --primary-bg: #1a1a2e;
+            --secondary-bg: #16213e;
+            --accent-cyan: #0ea5e9;
+            --accent-yellow: #fbbf24;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+        }
+        
+        body {
+            font-family: 'VT323', monospace;
+            background-color: var(--primary-bg);
+            color: white;
+            background-image: 
+                radial-gradient(circle at 25% 25%, rgba(14, 165, 233, 0.1) 2px, transparent 0),
+                radial-gradient(circle at 75% 75%, rgba(251, 191, 36, 0.1) 2px, transparent 0);
+            background-size: 30px 30px;
+            image-rendering: pixelated;
+        }
+        
+        /* Retro Scrollbar for Webkit */
+        .main-content::-webkit-scrollbar { width: 12px; }
+        .main-content::-webkit-scrollbar-track { background: var(--secondary-bg); border: 1px solid var(--accent-cyan); }
+        .main-content::-webkit-scrollbar-thumb { background-color: var(--accent-yellow); border: 3px solid var(--primary-bg); border-radius: 0; }
+
+        .pixel-button {
+            background-color: var(--secondary-bg); border: 4px solid var(--accent-cyan); color: white; padding: 8px 16px;
+            font-family: 'Press Start 2P', cursive; font-size: 14px; cursor: pointer; transition: all 0.2s; position: relative; overflow: hidden;
+        }
+        .pixel-button:hover { background-color: var(--accent-cyan); box-shadow: 0 0 15px rgba(14, 165, 233, 0.7); transform: translateY(-2px); }
+        .pixel-button:active { transform: translateY(1px); }
+        
+        .pixel-card {
+            background-color: var(--secondary-bg); border: 4px solid var(--accent-cyan); padding: 16px; margin-bottom: 16px; position: relative;
+        }
+        .pixel-card::before {
+            content: ''; position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; border: 2px solid rgba(251, 191, 36, 0.5); pointer-events: none;
+        }
+        
+        .pixel-input {
+            background-color: var(--secondary-bg); border: 3px solid var(--accent-cyan); color: white; padding: 8px; font-family: 'VT323', monospace; font-size: 18px; width: 100%; margin-bottom: 12px;
+        }
+        .pixel-input:focus { outline: none; box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+        
+        .pixel-checkbox {
+            width: 20px; height: 20px; appearance: none; background-color: var(--secondary-bg); border: 3px solid var(--accent-cyan); cursor: pointer; position: relative;
+        }
+        .pixel-checkbox:checked { background-color: var(--accent-cyan); }
+        .pixel-checkbox:checked::after { content: '✓'; position: absolute; color: white; font-size: 14px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        
+        .xp-bar { height: 20px; background-color: var(--secondary-bg); border: 3px solid var(--accent-cyan); position: relative; overflow: hidden; }
+        .xp-fill { height: 100%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-yellow)); transition: width 0.5s; }
+        
+        .urgent { border-color: var(--accent-red); animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 5px rgba(239, 68, 68, 0.5); }
+            50% { box-shadow: 0 0 15px rgba(239, 68, 68, 0.8); }
+            100% { box-shadow: 0 0 5px rgba(239, 68, 68, 0.5); }
+        }
+        
+        .completed { border-color: var(--accent-green); opacity: 0.7; }
+        .nav-item { padding: 12px 16px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s; border: 3px solid transparent; }
+        .nav-item:hover { background-color: rgba(14, 165, 233, 0.2); border-color: var(--accent-cyan); }
+        .nav-item.active { background-color: rgba(14, 165, 233, 0.3); border-color: var(--accent-cyan); }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.7); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { width: 90%; max-width: 500px; background-color: var(--primary-bg); padding: 20px; border: 4px solid var(--accent-cyan); position: relative; }
+        
+        .schedule-table { width: 100%; border-collapse: collapse; }
+        .schedule-table th, .schedule-table td { border: 2px solid var(--accent-cyan); padding: 8px; text-align: left; }
+        .schedule-table th { background-color: rgba(14, 165, 233, 0.2); }
+        
+        /* Mobile Responsive CSS */
+        @media (max-width: 768px) {
+            .sidebar { width: 250px; height: 100vh; position: fixed; z-index: 40; top: 0; left: 0; }
+            .sidebar.open { transform: translateX(0); }
+            #mobile-menu-btn { display: block; }
+        }
+        @media (min-width: 769px) {
+            #mobile-menu-btn { display: none; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex">
+    
+    <button id="mobile-menu-btn" class="fixed top-4 left-4 z-50 p-2 pixel-button md:hidden">☰ MENU</button>
+    
+    <div class="sidebar w-64 bg-gray-900 p-4 flex flex-col transform -translate-x-full fixed h-full md:relative md:translate-x-0 transition-transform duration-300 z-40" id="sidebar">
+        <div class="mb-8 text-center">
+            <h1 class="text-2xl font-bold" style="font-family: 'Press Start 2P', cursive; color: var(--accent-yellow);">SMART STUDY</h1>
+            <h2 class="text-lg" style="font-family: 'Press Start 2P', cursive;">MANAGER</h2>
+        </div>
+        
+        <div class="nav-item active" data-page="dashboard"><span>📊 Dashboard</span></div>
+        <div class="nav-item" data-page="schedule"><span>📅 Schedule</span></div>
+        <div class="nav-item" data-page="tasks"><span>✅ Tasks</span></div>
+        <div class="nav-item" data-page="notes"><span>📝 Notes</span></div>
+        
+        <div class="mt-auto">
+            <div class="pixel-card mb-4">
+                <h3 class="text-lg mb-2">XP Progress</h3>
+                <div class="xp-bar">
+                    <div class="xp-fill" style="width: {{ current_xp_percent }}%;"></div>
+                </div>
+                <div class="text-center mt-1">Level {{ current_level }} - {{ "%.2f"|format(current_xp_percent) }}%</div> 
+            </div>
+            
+            <button class="pixel-button w-full mb-4" onclick="document.querySelector('[data-page=notes]').click();">
+                🔄 Sync Telegram
+            </button>
+        </div>
+    </div>
+    
+    <div class="main-content flex-1 p-6 overflow-auto">
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="mb-6 space-y-2">
+            {% for category, message in messages %}
+            <div class="pixel-card p-3 border-4 
+            {% if category == 'success' %}border-green-500 text-green-300{% elif category == 'warning' %}border-yellow-500 text-yellow-300{% elif category == 'danger' %}border-red-500 text-red-300{% endif %}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <div id="dashboard-page" class="page active">
+            <h1 class="text-3xl mb-6" style="font-family: 'Press Start 2P', cursive;">Dashboard</h1>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="pixel-card">
+                    <h2 class="text-xl mb-4" style="font-family: 'Press Start 2P', cursive;">Tasks Due Soon</h2>
+                    <div class="space-y-3">
+                        {% for task in tasks[:3] %}
+                        {% if task.status == 'pending' %}
+                        <div class="flex items-center p-2 {% if task.due_date == today %}urgent{% endif %}">
+                            <div class="mr-3 w-5 h-5 border-2 border-cyan-400"></div> 
+                            <div>
+                                <div>{{ task.title }}</div>
+                                <div class="text-sm text-gray-400">Due: {{ task.due_date }}</div>
+                            </div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                        {% if not tasks %}
+                            <p class="text-gray-500">🎉 Semua tugas selesai atau belum ada tugas.</p>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="pixel-card md:col-span-1">
+                    <h2 class="text-xl mb-4" style="font-family: 'Press Start 2P', cursive;">Recent Notes</h2>
+                    <div class="space-y-3">
+                        {% for note in notes[:3] %}
+                        <div class="p-3 border border-gray-700">
+                            <h3 class="font-bold">{{ note.title }}</h3>
+                            <p class="text-sm text-gray-400">Created: {{ note.date_created.split()[0] }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="schedule-page" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl" style="font-family: 'Press Start 2P', cursive;">Class Schedule</h1>
+                <button class="pixel-button" id="add-schedule">+ Add Entry</button>
+            </div>
+            
+            <div class="mb-4 flex items-center">
+                <label for="day-filter" class="mr-3">Filter Day:</label>
+                <select id="day-filter" class="pixel-input w-48 py-1 px-2">
+                    <option value="All">All Days</option>
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+            </div>
+
+            <div class="pixel-card">
+                <table class="schedule-table">
+                    <thead>
+                        <tr><th>Day</th><th>Time</th><th>Subject</th><th>Note</th><th>Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in schedules %}
+                        <tr>
+                            <td class="schedule-day">{{ entry.day }}</td>
+                            <td>{{ entry.time }}</td>
+                            <td>{{ entry.subject }}</td>
+                            <td>{{ entry.note }}</td>
+                            <td>
+                                <button class="pixel-button text-sm mr-2">Edit</button>
+                                <button class="pixel-button text-sm bg-red-500 border-red-500">Delete</button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div id="tasks-page" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl" style="font-family: 'Press Start 2P', cursive;">Tasks</h1>
+                <button class="pixel-button" id="add-task">+ Add Task</button>
+            </div>
+            
+            <div class="pixel-card">
+                <div class="space-y-4">
+                    {% for task in tasks %}
+                    <div class="flex items-center p-3 {% if task.status == 'completed' %}completed{% elif task.due_date <= today and task.status == 'pending' %}urgent{% endif %}" data-task-id="{{ task.id }}">
+                        <form method="POST" action="{{ url_for('toggle_task', task_id=task.id) }}">
+                            <input type="checkbox" name="status" class="pixel-checkbox mr-4" onchange="this.form.submit()" {% if task.status == 'completed' %}checked{% endif %}>
+                        </form>
+                        <div class="flex-1">
+                            <h3 class="text-lg font-bold {% if task.status == 'completed' %}line-through{% endif %}">{{ task.title }}</h3>
+                            <p class="text-gray-400 {% if task.status == 'completed' %}line-through{% endif %}">{{ task.description }}</p>
+                            <div class="text-sm {% if task.status == 'completed' %}text-green-400{% elif task.due_date <= today %}text-red-400{% else %}text-yellow-400{% endif %} mt-1">
+                                Due: {{ task.due_date }}
+                            </div>
+                        </div>
+                        <div>
+                            <button class="pixel-button text-sm mr-2">Edit</button>
+                            <button class="pixel-button text-sm bg-red-500 border-red-500">Delete</button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <div id="notes-page" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl" style="font-family: 'Press Start 2P', cursive;">Notes</h1>
+                <button class="pixel-button" id="add-note">+ Add Note</button>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {% for note in notes %}
+                <div class="pixel-card">
+                    <h3 class="text-lg font-bold mb-2">{{ note.title }}</h3>
+                    <p class="text-gray-400 mb-4">{{ note.content[:100] }}{% if note.content|length > 100 %}...{% endif %}</p>
+                    {% if note.file_path %}
+                        <a href="{{ url_for('uploaded_file', filename=note.file_path.split('/')[-1] if '/' in note.file_path else note.file_path.split('\\')[-1]) }}" target="_blank" class="text-cyan-400 text-sm block mb-2">📎 Download File</a>
+                    {% endif %}
+                    <div class="flex justify-between items-center mt-3">
+                        <span class="text-sm">{{ note.date_created.split()[0] }}</span>
+                        <form method="POST" action="{{ url_for('sync_telegram') }}" style="display: inline;">
+                            <input type="hidden" name="note_id" value="{{ note.id }}">
+                            <button type="submit" class="pixel-button text-sm">Send to Telegram</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <div id="schedule-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button class="close-modal" data-modal="schedule-modal">×</button>
+            <h2 class="text-2xl mb-4" style="font-family: 'Press Start 2P', cursive;">Add Schedule Entry</h2>
+            <form method="POST" action="{{ url_for('add_schedule') }}">
+                <input type="text" name="day" class="pixel-input" placeholder="Day (e.g., Monday)" required>
+                <input type="text" name="time" class="pixel-input" placeholder="Time (e.g., 09:00 - 10:30)" required>
+                <input type="text" name="subject" class="pixel-input" placeholder="Subject" required>
+                <input type="text" name="note" class="pixel-input" placeholder="Note (e.g., Room 204)">
+                <div class="flex justify-end mt-4">
+                    <button type="button" class="pixel-button mr-2 close-modal-btn">Cancel</button>
+                    <button type="submit" class="pixel-button">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="task-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button class="close-modal" data-modal="task-modal">×</button>
+            <h2 class="text-2xl mb-4" style="font-family: 'Press Start 2P', cursive;">Add Task</h2>
+            <form method="POST" action="{{ url_for('add_task') }}">
+                <input type="text" name="title" class="pixel-input" placeholder="Title" required>
+                <textarea name="description" class="pixel-input" placeholder="Description" rows="3"></textarea>
+                <input type="date" name="due_date" class="pixel-input" required>
+                <div class="flex justify-end mt-4">
+                    <button type="button" class="pixel-button mr-2 close-modal-btn">Cancel</button>
+                    <button type="submit" class="pixel-button">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="note-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <button class="close-modal" data-modal="note-modal">×</button>
+            <h2 class="text-2xl mb-4" style="font-family: 'Press Start 2P', cursive;">Add Note</h2>
+            <form method="POST" action="{{ url_for('add_note') }}" enctype="multipart/form-data">
+                <input type="text" name="title" class="pixel-input" placeholder="Title" required>
+                <textarea name="content" class="pixel-input" placeholder="Content" rows="5"></textarea>
+                <div class="mb-4">
+                    <label class="block mb-2">Upload File (Optional)</label>
+                    <input type="file" name="file" class="pixel-input">
+                </div>
+                <div class="flex justify-end mt-4">
+                    <button type="button" class="pixel-button mr-2 close-modal-btn">Cancel</button>
+                    <button type="submit" class="pixel-button">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script> 
+</body>
+</html>
